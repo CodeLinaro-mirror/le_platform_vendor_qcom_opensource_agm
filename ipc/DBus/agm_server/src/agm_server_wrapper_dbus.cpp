@@ -443,7 +443,7 @@ static DBusHandlerResult disconnection_filter_cb(DBusConnection *conn,
 }
 
 void agm_free_session(gpointer c_data) {
-    agm_session_data *data = (agm_session_data *)data;
+    agm_session_data *data = (agm_session_data *)c_data;
 
     if(data == NULL)
         return;
@@ -2590,6 +2590,10 @@ void ipc_agm_deinit() {
 
     if (mdata == NULL) {
         AGM_LOGE("ipc_agm_deinit failed");
+        return;
+    }
+
+    if (mdata->sessions != NULL) {
         g_hash_table_remove_all(mdata->sessions);
         g_hash_table_unref(mdata->sessions);
     }
