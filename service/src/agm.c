@@ -26,8 +26,9 @@
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
- * Changes from Qualcomm Innovation Center are provided under the following license:
- * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ *
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 #define LOG_TAG "AGM: API"
@@ -296,20 +297,21 @@ int agm_get_params_from_acdb_tunnel(void *payload, size_t *size)
 {
     int ret = 0;
     struct agm_acdb_tunnel_param *payloadACDBTunnelInfo = NULL;
-    uint32_t k = 0;
-    uint32_t *ptr = NULL;
-    uint32_t tag = 0;
-    struct agm_key_vector_gsl gkv = {0, NULL};
 
     AGM_LOGD("enter\n");
 
-    if (!payload) {
+    if (!payload || !size) {
         AGM_LOGE("payload is nullptr");
         return -EINVAL;
     }
 
+    if (*size < sizeof(struct agm_acdb_tunnel_param)) {
+        AGM_LOGE("payload size %zu too small", *size);
+        return -EINVAL;
+    }
+
     payloadACDBTunnelInfo = (struct agm_acdb_tunnel_param *)payload;
-    AGM_LOGD("payload size is 0x%x", *size);
+    AGM_LOGD("payload size is 0x%zx", *size);
     AGM_LOGD("tag=%x istkv=%x num_gkvs=0x%x num_kvs=0x%x blob_size=0x%x",
         payloadACDBTunnelInfo->tag,
         payloadACDBTunnelInfo->isTKV,
@@ -317,20 +319,8 @@ int agm_get_params_from_acdb_tunnel(void *payload, size_t *size)
         payloadACDBTunnelInfo->num_kvs,
         payloadACDBTunnelInfo->blob_size);
 
-    ptr = payloadACDBTunnelInfo->blob;
-    for (k = 0; k < payloadACDBTunnelInfo->blob_size / 4; k++) {
-        AGM_LOGV("%d data = 0x%x", k, *ptr++);
-    }
+    ret = session_dummy_rw_acdb_tunnel(payload, *size, false);
 
-    ptr = payloadACDBTunnelInfo->blob + sizeof(struct agm_key_value) *
-            (payloadACDBTunnelInfo->num_gkvs + payloadACDBTunnelInfo->num_kvs);
-    // tag is stored at miid. Convertion happens next.
-    AGM_LOGI("tag = 0x%x", *ptr);
-
-    gkv.num_kvs = payloadACDBTunnelInfo->num_gkvs;
-    gkv.kv = payloadACDBTunnelInfo->blob;
-
-    ret = session_dummy_rw_acdb_tunnel(payload, FALSE);
     if (ret) {
          AGM_LOGE("Error get tag list");
          goto error;
@@ -518,9 +508,6 @@ int agm_set_params_to_acdb_tunnel(void *payload, size_t size)
 {
     int ret = 0;
     struct agm_acdb_tunnel_param *payloadACDBTunnelInfo = NULL;
-    uint32_t k = 0;
-    uint32_t *ptr = NULL;
-    uint32_t tag = 0;
 
     AGM_LOGD("enter\n");
 
@@ -528,9 +515,13 @@ int agm_set_params_to_acdb_tunnel(void *payload, size_t size)
         AGM_LOGE("payload is nullptr");
         return -EINVAL;
     }
+    if (size < sizeof(struct agm_acdb_tunnel_param)) {
+        AGM_LOGE("payload size %zu too small", size);
+        return -EINVAL;
+    }
 
     payloadACDBTunnelInfo = (struct agm_acdb_tunnel_param *)payload;
-    AGM_LOGD("payload size is 0x%x", size);
+    AGM_LOGD("payload size is 0x%zx", size);
     AGM_LOGD("tag=%x istkv=%x num_gkvs=0x%x num_kvs=0x%x blob_size=0x%x",
         payloadACDBTunnelInfo->tag,
         payloadACDBTunnelInfo->isTKV,
@@ -538,17 +529,8 @@ int agm_set_params_to_acdb_tunnel(void *payload, size_t size)
         payloadACDBTunnelInfo->num_kvs,
         payloadACDBTunnelInfo->blob_size);
 
-    ptr = payloadACDBTunnelInfo->blob;
-    for (k = 0; k < payloadACDBTunnelInfo->blob_size / 4; k++) {
-        AGM_LOGV("%d data = 0x%x", k, *ptr++);
-    }
+    ret = session_dummy_rw_acdb_tunnel(payload, size, true);
 
-    ptr = payloadACDBTunnelInfo->blob + sizeof(struct agm_key_value) *
-            (payloadACDBTunnelInfo->num_gkvs + payloadACDBTunnelInfo->num_kvs);
-    // tag is stored at miid. Convertion happens next.
-    AGM_LOGI("tag = 0x%x", *ptr);
-
-    ret = session_dummy_rw_acdb_tunnel(payload, TRUE);
     if (ret) {
          AGM_LOGE("Error get tag list");
          goto error;

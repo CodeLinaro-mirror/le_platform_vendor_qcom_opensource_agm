@@ -25,6 +25,11 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ *
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
 #ifndef GPH_OBJ_H
@@ -313,7 +318,7 @@ int graph_get_config(struct graph_obj *graph_obj, void *payload,
 int graph_set_cal(struct graph_obj *gph_obj,
                               struct agm_meta_data_gsl *meta_data);
 
-int graph_rw_acdb_param(void *payload, bool is_param_write);
+int graph_rw_acdb_param(void *payload, size_t payload_size, bool is_param_write);
 
 /**
  *\brief Issue eos to the associated graph
