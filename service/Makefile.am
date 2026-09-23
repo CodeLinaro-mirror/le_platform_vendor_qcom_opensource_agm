@@ -37,7 +37,8 @@ libagm_la_SOURCES = $(agm_sources)
 libagm_la_LIBADD = -ltinyalsa -lar-osal -lar-gsl -lar-ats -lsndcardparser
 libagm_la_LDFLAGS = -L$(top_builddir)/snd_parser/.libs
 
-libagm_la_CFLAGS = $(AM_CFLAGS) -DACDB_PATH=\"/etc/acdbdata/\" -DACDB_DELTA_FILE_PATH="/etc/acdbdata/delta"
+libagm_la_CFLAGS = $(AM_CFLAGS) -DACDB_PATH=\"/etc/acdbdata/\"
+libagm_la_CFLAGS += -DACDB_DELTA_FILE_PATH=@DELTA_FILE_PATH@
 libagm_la_CFLAGS += -DCARD_STATE_UNSUPPORTED
 
 if USE_DEFAULT_ACDB_PATH
