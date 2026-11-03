@@ -26,7 +26,7 @@
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
- *​​​​ ​Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * ​​​​​Changes from Qualcomm Technologies, Inc. are provided under the following license:
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -1225,6 +1225,13 @@ int agm_session_write_with_metadata(uint64_t hndl, struct agm_buff *buff,
  */
 int agm_session_read_with_metadata(uint64_t hndl, struct agm_buff *buff,
                                     uint32_t *captured_size);
+
+/**
+ * \brief Return whether any session is currently in SESSION_STARTED state.
+ *
+ * \return true if any started session exists, false otherwise
+ */
+bool agm_has_active_sessions(void);
 
 /**
  * \brief Helps set config for non tunnel mode (rx and tx path)
