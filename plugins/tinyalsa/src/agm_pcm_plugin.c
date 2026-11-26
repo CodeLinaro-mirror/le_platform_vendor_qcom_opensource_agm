@@ -934,7 +934,7 @@ int agm_pcm_open(struct pcm_plugin **plugin, unsigned int card,
     struct agm_media_config *media_config;
     struct agm_buffer_config *buffer_config;
     uint64_t handle;
-    enum agm_session_mode sess_mode = AGM_SESSION_DEFAULT;
+    int sess_mode = AGM_SESSION_DEFAULT;
     int ret = 0, session_id = device;
     void *card_node, *pcm_node;
 
