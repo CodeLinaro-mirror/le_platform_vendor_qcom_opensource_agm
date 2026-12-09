@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2019-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -27,38 +26,9 @@
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
- * Changes from Qualcomm Innovation Center are provided under the following license:
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted (subject to the limitations in the
- * disclaimer below) provided that the following conditions are met:
- *
- *     * Redistributions of source code must retain the above copyright
- *       notice, this list of conditions and the following disclaimer.
- *
- *     * Redistributions in binary form must reproduce the above
- *       copyright notice, this list of conditions and the following
- *       disclaimer in the documentation and/or other materials provided
- *       with the distribution.
- *
- *     * Neither the name of Qualcomm Innovation Center, Inc. nor the names of its
- *       contributors may be used to endorse or promote products derived
- *       from this software without specific prior written permission.
- *
- * NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE
- * GRANTED BY THIS LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT
- * HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
- * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
- * MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
- * IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
- * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
- * GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
- * IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
- * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
- * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 #define LOG_TAG "AGM: API"
 #include <agm/agm_api.h>
@@ -68,8 +38,10 @@
 #include "ats.h"
 #include <stdio.h>
 #include <stdbool.h>
+#include <stdatomic.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <cutils/properties.h>
 
 #ifdef DYNAMIC_LOG_ENABLED
 #include <log_xml_parser.h>
@@ -79,6 +51,8 @@
 
 #define RETRY_INTERVAL_US 500 * 1000
 static bool agm_initialized = 0;
+static bool ats_thread_started = false;
+static atomic_bool ats_stop_requested = false;
 static pthread_t ats_thread;
 static const int MAX_RETRIES = 120;
 
@@ -87,18 +61,17 @@ static void *ats_init_thread(void *obj __unused)
     int ret = 0;
     int retry = 0;
 
-    while(retry++ < MAX_RETRIES) {
-        if (agm_initialized) {
-            ret = ats_init();
-            if (0 != ret) {
-                AGM_LOGE("ats_init failed retry %d err %d", retry, ret);
-                usleep(RETRY_INTERVAL_US);
-            } else {
-                AGM_LOGD("ATS initialized");
-                break;
-            }
+    while (retry++ < MAX_RETRIES) {
+        if (atomic_load(&ats_stop_requested))
+            break;
+        ret = ats_init();
+        if (0 != ret) {
+            AGM_LOGE("ats_init failed retry %d err %d", retry, ret);
+            usleep(RETRY_INTERVAL_US);
+        } else {
+            AGM_LOGD("ATS initialized");
+            break;
         }
-        usleep(RETRY_INTERVAL_US);
     }
     return NULL;
 }
@@ -106,6 +79,7 @@ static void *ats_init_thread(void *obj __unused)
 int agm_init()
 {
     int ret = 0;
+    bool enable_ats_thread = true;
 
     if (agm_initialized)
         goto exit;
@@ -118,24 +92,37 @@ int agm_init()
     log_utils_init();
 #endif
 
-    pthread_attr_init (&tattr);
-    pthread_attr_getschedparam (&tattr, &param);
-    param.sched_priority = SCHED_FIFO;
-    pthread_attr_setschedparam (&tattr, &param);
-
-    ret = pthread_create(&ats_thread, (const pthread_attr_t *) &tattr,
-                                           ats_init_thread, NULL);
-    if (ret)
-        AGM_LOGE(" ats init thread creation failed\n");
-
     ret = session_obj_init();
     if (0 != ret) {
         AGM_LOGE("Session_obj_init failed with %d", ret);
         goto exit;
     }
+
+    pthread_attr_init (&tattr);
+    pthread_attr_getschedparam (&tattr, &param);
+    param.sched_priority = SCHED_FIFO;
+    pthread_attr_setschedparam (&tattr, &param);
+
     agm_initialized = 1;
 
-    pthread_join(ats_thread, NULL);
+    atomic_store(&ats_stop_requested, false);
+    enable_ats_thread = property_get_bool("persist.vendor.audio.atsthread.enable", true);
+
+    if (enable_ats_thread) {
+        ret = pthread_create(&ats_thread, (const pthread_attr_t *) &tattr,
+                                               ats_init_thread, NULL);
+        if (ret) {
+            AGM_LOGE("The ats init thread creation failed");
+            ats_thread_started = false;
+        } else {
+            ats_thread_started = true;
+        }
+    } else {
+        AGM_LOGI("The ats init is disabled");
+    }
+
+    ret = 0;
+
 exit:
     return ret;
 }
@@ -144,6 +131,14 @@ int agm_deinit()
 {
     //close all sessions first
     if (agm_initialized) {
+        atomic_store(&ats_stop_requested, true); /* stop init retries */
+        if (ats_thread_started) {
+            /* Ensure ats_init_thread() has exited before tearing ATS down.
+             * This avoids ats_init()/ats_deinit() running concurrently.
+             */
+            (void)pthread_join(ats_thread, NULL);
+            ats_thread_started = false;
+        }
         AGM_LOGD("Deinitializing ATS...");
         ats_deinit();
         session_obj_deinit();
