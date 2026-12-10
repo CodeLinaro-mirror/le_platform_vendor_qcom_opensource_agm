@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2019-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -26,6 +25,10 @@
  * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
  * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
  * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ * Changes from Qualcomm Technologies, Inc. are provided under the following license:
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 #define LOG_TAG "AGM: session"
 
@@ -1644,7 +1647,7 @@ error:
 }
 
 int session_dummy_rw_acdb_tunnel(
-                             void *payload, bool is_param_set)
+                             void *payload, size_t payload_size, bool is_param_set)
 {
     int ret = 0;
     uint8_t enable_flag = 1;
@@ -1656,7 +1659,8 @@ int session_dummy_rw_acdb_tunnel(
         return ret;
     }
 
-    ret = graph_rw_acdb_param(payload, is_param_set);
+
+    ret = graph_rw_acdb_param(payload, payload_size, is_param_set);
 
     AGM_LOGD("exit status=%d", ret);
 
